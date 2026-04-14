@@ -1,0 +1,145 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          ["AWS/Lambda", "Duration", "FunctionName", "serverless-watchtower-dev-webhook"],
+          [".", "Invocations", ".", "."],
+          [".", "Errors", ".", "."],
+          [".", "Throttles", ".", "."]
+        ],
+        "period": 300,
+        "stat": "Average",
+        "region": "us-east-1",
+        "title": "Webhook Handler Performance",
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          ["AWS/Lambda", "Duration", "FunctionName", "serverless-watchtower-dev-healthChecker"],
+          [".", "Invocations", ".", "."],
+          [".", "Errors", ".", "."]
+        ],
+        "period": 300,
+        "stat": "Average",
+        "region": "us-east-1",
+        "title": "Health Checker Performance"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 6,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          ["AWS/ECS", "CPUUtilization", "ServiceName", "spec-cli-service", "ClusterName", "serverless-watchtower-dev"],
+          [".", "MemoryUtilization", ".", ".", ".", "."],
+          [".", "CPUUtilization", "ServiceName", "demand-cli-service", "ClusterName", "serverless-watchtower-dev"],
+          [".", "MemoryUtilization", ".", ".", ".", "."]
+        ],
+        "period": 300,
+        "stat": "Average",
+        "region": "us-east-1",
+        "title": "ECS Service Resource Utilization"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 6,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          ["AWS/ECS", "RunningTaskCount", "ServiceName", "spec-cli-service", "ClusterName", "serverless-watchtower-dev"],
+          [".", "PendingTaskCount", ".", ".", ".", "."],
+          [".", "RunningTaskCount", "ServiceName", "demand-cli-service", "ClusterName", "serverless-watchtower-dev"],
+          [".", "PendingTaskCount", ".", ".", ".", "."]
+        ],
+        "period": 300,
+        "stat": "Average",
+        "region": "us-east-1",
+        "title": "ECS Task Counts"
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 12,
+      "width": 24,
+      "height": 6,
+      "properties": {
+        "query": "SOURCE '/aws/lambda/serverless-watchtower-dev-webhook'\n| fields @timestamp, @message\n| filter @message like /ERROR/\n| sort @timestamp desc\n| limit 100",
+        "region": "us-east-1",
+        "title": "Recent Webhook Errors",
+        "view": "table"
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 18,
+      "width": 24,
+      "height": 6,
+      "properties": {
+        "query": "SOURCE '/ecs/spec-cli-service'\n| SOURCE '/ecs/demand-cli-service'\n| SOURCE '/ecs/meta-ads-cli-service'\n| fields @timestamp, @message\n| filter @message like /ERROR/ or @message like /WARN/\n| sort @timestamp desc\n| limit 50",
+        "region": "us-east-1",
+        "title": "ECS Service Errors and Warnings",
+        "view": "table"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 24,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          ["AWS/DynamoDB", "ConsumedReadCapacityUnits", "TableName", "serverless-watchtower-dev-deployments"],
+          [".", "ConsumedWriteCapacityUnits", ".", "."],
+          [".", "ThrottledRequests", ".", "."]
+        ],
+        "period": 300,
+        "stat": "Sum",
+        "region": "us-east-1",
+        "title": "DynamoDB Performance"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 24,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          ["AWS/SNS", "NumberOfMessagesPublished", "TopicName", "serverless-watchtower-dev-notifications"],
+          [".", "NumberOfNotificationsFailed", ".", "."]
+        ],
+        "period": 300,
+        "stat": "Sum",
+        "region": "us-east-1",
+        "title": "SNS Notification Metrics"
+      }
+    }
+  ]
+}

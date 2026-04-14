@@ -1,0 +1,54 @@
+{
+  "serviceName": "skills-toolkit-service",
+  "cluster": "serverless-watchtower-dev",
+  "taskDefinition": "skills-toolkit-service:1",
+  "desiredCount": 1,
+  "launchType": "FARGATE",
+  "networkConfiguration": {
+    "awsvpcConfiguration": {
+      "subnets": [
+        "subnet-xxxxxxxx",
+        "subnet-yyyyyyyy"
+      ],
+      "securityGroups": [
+        "sg-xxxxxxxxx"
+      ],
+      "assignPublicIp": "ENABLED"
+    }
+  },
+  "loadBalancers": [
+    {
+      "targetGroupArn": "arn:aws:elasticloadbalancing:{AWS_REGION}:{AWS_ACCOUNT_ID}:targetgroup/skills-toolkit-tg/xxxxxxxxxx",
+      "containerName": "skills-toolkit-container",
+      "containerPort": 3000
+    }
+  ],
+  "serviceRegistries": [],
+  "deploymentConfiguration": {
+    "maximumPercent": 200,
+    "minimumHealthyPercent": 100,
+    "deploymentCircuitBreaker": {
+      "enable": true,
+      "rollback": true
+    }
+  },
+  "placementConstraints": [],
+  "placementStrategy": [],
+  "tags": [
+    {
+      "key": "Service",
+      "value": "skills-toolkit"
+    },
+    {
+      "key": "Environment",
+      "value": "production"
+    },
+    {
+      "key": "ManagedBy",
+      "value": "serverless-watchtower"
+    }
+  ],
+  "enableExecuteCommand": false,
+  "enableLogging": true,
+  "healthCheckGracePeriodSeconds": 300
+}

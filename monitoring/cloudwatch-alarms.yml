@@ -1,0 +1,258 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'CloudWatch Alarms for Serverless Watchtower monitoring'
+
+Parameters:
+  Environment:
+    Type: String
+    Default: 'dev'
+    Description: 'Environment name'
+
+  ProjectName:
+    Type: String
+    Default: 'serverless-watchtower'
+    Description: 'Project name'
+
+  NotificationTopicArn:
+    Type: String
+    Description: 'SNS Topic ARN for alarm notifications'
+
+  WebhookFunctionName:
+    Type: String
+    Default: 'serverless-watchtower-dev-webhook'
+    Description: 'Webhook Lambda function name'
+
+  HealthCheckerFunctionName:
+    Type: String
+    Default: 'serverless-watchtower-dev-healthChecker'
+    Description: 'Health checker Lambda function name'
+
+  RollbackFunctionName:
+    Type: String
+    Default: 'serverless-watchtower-dev-rollbackHandler'
+    Description: 'Rollback Lambda function name'
+
+Resources:
+  # Lambda Function Alarms
+  WebhookHighErrorRate:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-${Environment}-webhook-high-error-rate'
+      AlarmDescription: 'Webhook function error rate is too high'
+      MetricName: ErrorRate
+      Namespace: AWS/Lambda
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 5.0
+      ComparisonOperator: GreaterThanThreshold
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref WebhookFunctionName
+      AlarmActions:
+        - !Ref NotificationTopicArn
+      OKActions:
+        - !Ref NotificationTopicArn
+
+  WebhookHighDuration:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-${Environment}-webhook-high-duration'
+      AlarmDescription: 'Webhook function duration is too high'
+      MetricName: Duration
+      Namespace: AWS/Lambda
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 30000
+      ComparisonOperator: GreaterThanThreshold
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref WebhookFunctionName
+      AlarmActions:
+        - !Ref NotificationTopicArn
+
+  HealthCheckerErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-${Environment}-healthchecker-errors'
+      AlarmDescription: 'Health checker function has errors'
+      MetricName: Errors
+      Namespace: AWS/Lambda
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref HealthCheckerFunctionName
+      AlarmActions:
+        - !Ref NotificationTopicArn
+
+  RollbackHandlerErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-${Environment}-rollback-errors'
+      AlarmDescription: 'Rollback handler function has errors'
+      MetricName: Errors
+      Namespace: AWS/Lambda
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref RollbackFunctionName
+      AlarmActions:
+        - !Ref NotificationTopicArn
+
+  # ECS Service Alarms
+  SpecCLIServiceDown:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-${Environment}-spec-cli-service-down'
+      AlarmDescription: 'Spec CLI service has no running tasks'
+      MetricName: RunningTaskCount
+      Namespace: AWS/ECS
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      Dimensions:
+        - Name: ServiceName
+          Value: 'spec-cli-service'
+        - Name: ClusterName
+          Value: !Sub '${ProjectName}-${Environment}'
+      AlarmActions:
+        - !Ref NotificationTopicArn
+
+  DemandCLIServiceDown:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-${Environment}-demand-cli-service-down'
+      AlarmDescription: 'Demand CLI service has no running tasks'
+      MetricName: RunningTaskCount
+      Namespace: AWS/ECS
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      Dimensions:
+        - Name: ServiceName
+          Value: 'demand-cli-service'
+        - Name: ClusterName
+          Value: !Sub '${ProjectName}-${Environment}'
+      AlarmActions:
+        - !Ref NotificationTopicArn
+
+  # High CPU Usage
+  SpecCLIHighCPU:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-${Environment}-spec-cli-high-cpu'
+      AlarmDescription: 'Spec CLI service CPU usage is too high'
+      MetricName: CPUUtilization
+      Namespace: AWS/ECS
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      Dimensions:
+        - Name: ServiceName
+          Value: 'spec-cli-service'
+        - Name: ClusterName
+          Value: !Sub '${ProjectName}-${Environment}'
+      AlarmActions:
+        - !Ref NotificationTopicArn
+
+  # High Memory Usage
+  SpecCLIHighMemory:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-${Environment}-spec-cli-high-memory'
+      AlarmDescription: 'Spec CLI service memory usage is too high'
+      MetricName: MemoryUtilization
+      Namespace: AWS/ECS
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 85
+      ComparisonOperator: GreaterThanThreshold
+      Dimensions:
+        - Name: ServiceName
+          Value: 'spec-cli-service'
+        - Name: ClusterName
+          Value: !Sub '${ProjectName}-${Environment}'
+      AlarmActions:
+        - !Ref NotificationTopicArn
+
+  # DynamoDB Throttling
+  DynamoDBThrottling:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-${Environment}-dynamodb-throttling'
+      AlarmDescription: 'DynamoDB table is being throttled'
+      MetricName: ThrottledRequests
+      Namespace: AWS/DynamoDB
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: TableName
+          Value: !Sub '${ProjectName}-${Environment}-deployments'
+      AlarmActions:
+        - !Ref NotificationTopicArn
+
+  # SNS Notification Failures
+  SNSNotificationFailures:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-${Environment}-sns-failures'
+      AlarmDescription: 'SNS notifications are failing'
+      MetricName: NumberOfNotificationsFailed
+      Namespace: AWS/SNS
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: TopicName
+          Value: !Sub '${ProjectName}-${Environment}-notifications'
+      AlarmActions:
+        - !Ref NotificationTopicArn
+
+  # Composite Alarm for System Health
+  SystemHealthAlarm:
+    Type: AWS::CloudWatch::CompositeAlarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-${Environment}-system-unhealthy'
+      AlarmDescription: 'Overall system health check'
+      AlarmRule: !Sub |
+        ALARM(${WebhookHighErrorRate}) OR
+        ALARM(${HealthCheckerErrors}) OR
+        ALARM(${SpecCLIServiceDown}) OR
+        ALARM(${DemandCLIServiceDown})
+      AlarmActions:
+        - !Ref NotificationTopicArn
+      OKActions:
+        - !Ref NotificationTopicArn
+
+Outputs:
+  WebhookErrorAlarmArn:
+    Description: 'Webhook high error rate alarm ARN'
+    Value: !GetAtt WebhookHighErrorRate.Arn
+    Export:
+      Name: !Sub '${ProjectName}-${Environment}-webhook-error-alarm-arn'
+
+  SystemHealthAlarmArn:
+    Description: 'System health composite alarm ARN'
+    Value: !GetAtt SystemHealthAlarm.Arn
+    Export:
+      Name: !Sub '${ProjectName}-${Environment}-system-health-alarm-arn'

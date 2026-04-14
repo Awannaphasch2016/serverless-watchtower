@@ -1,0 +1,34 @@
+{
+  "name": "serverless-watchtower",
+  "version": "1.0.0",
+  "description": "AWS serverless container update system for OpenCLI services",
+  "main": "webhook-handler.js",
+  "scripts": {
+    "test": "jest",
+    "deploy": "serverless deploy",
+    "remove": "serverless remove",
+    "logs": "serverless logs -f webhook"
+  },
+  "dependencies": {
+    "aws-sdk": "^2.1691.0",
+    "crypto": "^1.0.1"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "serverless": "^3.38.0",
+    "serverless-offline": "^13.3.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "aws",
+    "serverless",
+    "container",
+    "deployment",
+    "watchtower",
+    "opencli"
+  ],
+  "author": "OpenCLI Team",
+  "license": "MIT"
+}

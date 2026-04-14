@@ -1,0 +1,214 @@
+service: serverless-watchtower
+
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs18.x
+  stage: ${opt:stage, 'dev'}
+  region: ${opt:region, 'us-east-1'}
+  memorySize: 256
+  timeout: 30
+
+  # IAM Permissions
+  iam:
+    role:
+      statements:
+        # ECS permissions
+        - Effect: Allow
+          Action:
+            - ecs:DescribeServices
+            - ecs:UpdateService
+            - ecs:DescribeTasks
+            - ecs:ListTasks
+            - ecs:DescribeTaskDefinition
+          Resource: '*'
+
+        # DynamoDB permissions
+        - Effect: Allow
+          Action:
+            - dynamodb:PutItem
+            - dynamodb:GetItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:Query
+            - dynamodb:Scan
+          Resource:
+            - Fn::GetAtt: [DeploymentTable, Arn]
+
+        # SNS permissions
+        - Effect: Allow
+          Action:
+            - sns:Publish
+          Resource:
+            Ref: NotificationTopic
+
+        # Lambda permissions (for self-invocation)
+        - Effect: Allow
+          Action:
+            - lambda:InvokeFunction
+          Resource:
+            - Fn::Sub: arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:service}-${self:provider.stage}-*
+
+  # Environment variables
+  environment:
+    ECS_CLUSTER: ${self:service}-${self:provider.stage}
+    DEPLOYMENT_TABLE:
+      Ref: DeploymentTable
+    SNS_TOPIC:
+      Ref: NotificationTopic
+    WEBHOOK_SECRET: ${env:WEBHOOK_SECRET, ''}
+    HEALTH_CHECKER_FUNCTION: ${self:service}-${self:provider.stage}-healthChecker
+    ROLLBACK_FUNCTION: ${self:service}-${self:provider.stage}-rollbackHandler
+
+functions:
+  # Main webhook handler
+  webhook:
+    handler: webhook-handler.handler
+    description: Handle GitHub webhook events for container deployments
+    events:
+      - httpApi:
+          path: /webhook
+          method: post
+          cors: false
+    environment:
+      HEALTH_CHECKER_FUNCTION: ${self:service}-${self:provider.stage}-healthChecker
+      ROLLBACK_FUNCTION: ${self:service}-${self:provider.stage}-rollbackHandler
+
+  # Health checker
+  healthChecker:
+    handler: health-checker.handler
+    description: Check deployment health and trigger rollbacks
+    timeout: 60
+    memorySize: 512
+    environment:
+      ROLLBACK_FUNCTION: ${self:service}-${self:provider.stage}-rollbackHandler
+
+  # Rollback handler
+  rollbackHandler:
+    handler: rollback-handler.handler
+    description: Handle deployment rollbacks
+    timeout: 180
+    memorySize: 512
+
+  # Optional: Deployment status API
+  deploymentStatus:
+    handler: deployment-status.handler
+    description: Get deployment status for monitoring
+    events:
+      - httpApi:
+          path: /status/{serviceName}
+          method: get
+          cors: true
+
+resources:
+  Resources:
+    # DynamoDB table for deployment tracking
+    DeploymentTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-${self:provider.stage}-deployments
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: serviceId
+            AttributeType: S
+          - AttributeName: deploymentId
+            AttributeType: S
+          - AttributeName: timestamp
+            AttributeType: S
+        KeySchema:
+          - AttributeName: serviceId
+            KeyType: HASH
+          - AttributeName: deploymentId
+            KeyType: RANGE
+        GlobalSecondaryIndexes:
+          - IndexName: TimestampIndex
+            KeySchema:
+              - AttributeName: serviceId
+                KeyType: HASH
+              - AttributeName: timestamp
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+        TimeToLiveSpecification:
+          AttributeName: ttl
+          Enabled: true
+        Tags:
+          - Key: Service
+            Value: ${self:service}
+          - Key: Stage
+            Value: ${self:provider.stage}
+
+    # SNS topic for notifications
+    NotificationTopic:
+      Type: AWS::SNS::Topic
+      Properties:
+        TopicName: ${self:service}-${self:provider.stage}-notifications
+        DisplayName: OpenCLI Serverless Watchtower Notifications
+        Tags:
+          - Key: Service
+            Value: ${self:service}
+          - Key: Stage
+            Value: ${self:provider.stage}
+
+    # ECS Cluster
+    ECSCluster:
+      Type: AWS::ECS::Cluster
+      Properties:
+        ClusterName: ${self:service}-${self:provider.stage}
+        CapacityProviders:
+          - FARGATE
+          - FARGATE_SPOT
+        DefaultCapacityProviderStrategy:
+          - CapacityProvider: FARGATE_SPOT
+            Weight: 1
+            Base: 0
+        ClusterSettings:
+          - Name: containerInsights
+            Value: enabled
+        Tags:
+          - Key: Service
+            Value: ${self:service}
+          - Key: Stage
+            Value: ${self:provider.stage}
+
+  Outputs:
+    # Webhook URL
+    WebhookUrl:
+      Description: GitHub Webhook URL
+      Value:
+        Fn::Sub: https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/webhook
+      Export:
+        Name: ${self:service}-${self:provider.stage}-webhook-url
+
+    # ECS Cluster
+    ECSClusterName:
+      Description: ECS Cluster Name
+      Value:
+        Ref: ECSCluster
+      Export:
+        Name: ${self:service}-${self:provider.stage}-ecs-cluster
+
+    # DynamoDB Table
+    DeploymentTableName:
+      Description: DynamoDB Table for Deployment Tracking
+      Value:
+        Ref: DeploymentTable
+      Export:
+        Name: ${self:service}-${self:provider.stage}-deployment-table
+
+    # SNS Topic
+    NotificationTopicArn:
+      Description: SNS Topic for Notifications
+      Value:
+        Ref: NotificationTopic
+      Export:
+        Name: ${self:service}-${self:provider.stage}-sns-topic
+
+plugins:
+  - serverless-offline
+
+custom:
+  serverless-offline:
+    httpPort: 3000
+    host: 0.0.0.0
